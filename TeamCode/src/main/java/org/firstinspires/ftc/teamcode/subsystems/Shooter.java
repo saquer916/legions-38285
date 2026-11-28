@@ -56,6 +56,7 @@ public class Shooter implements Subsystem {
     private double distance = 0;
     private boolean reachable = false;
     private boolean inRange = false;
+    private boolean tracking = true;
 
     public Shooter(HardwareMap hardwareMap, Follower follower) {
         this.follower = follower;
@@ -91,9 +92,10 @@ public class Shooter implements Subsystem {
         reachable = desired >= Turret.MIN_ANGLE && desired <= Turret.MAX_ANGLE;
         // Past the end of the RPM table the speed clamps and balls fall short.
         inRange = distance <= RPM_BY_DISTANCE.maxInput();
-        turret.setTarget(desired);
+        // Parked (auto, between shots): hold the turret centred so it never has a long swing to make.
+        turret.setTarget(tracking ? desired : 0);
         // Counter-rotate against the robot's own turning.
-        turret.setFeedforwardRate(-velocity.omega);
+        turret.setFeedforwardRate(tracking ? -velocity.omega : 0);
 
         flywheel.setTargetRpm(spinning ? RPM_BY_DISTANCE.get(distance) + rpmTrim : 0);
 
@@ -177,8 +179,13 @@ public class Shooter implements Subsystem {
     }
 
     // Turret on the CELL (flywheel not checked).
+    // false: the turret parks at 0 instead of following the CELL (on by default).
+    public void setTracking(boolean tracking) {
+        this.tracking = tracking;
+    }
+
     public boolean isAimed() {
-        return reachable && turret.onTarget();
+        return tracking && reachable && turret.onTarget();
     }
 
     public boolean isReady() {
